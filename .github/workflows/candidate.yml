@@ -3,8 +3,6 @@ on:
   push:
     branches: [seguranca-apk-20270101]
   workflow_dispatch:
-  pull_request:
-    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -35,6 +33,7 @@ jobs:
           python3 -c "import base64,zlib; from pathlib import Path; parts=sorted(Path('../changes/candidate').glob('part*.txt')); assert len(parts)==9; Path('/tmp/ux.patch').write_bytes(zlib.decompress(base64.b64decode(''.join(p.read_text() for p in parts))))"
           git apply --check /tmp/ux.patch
           git apply /tmp/ux.patch
+          sed -i '/^import androidx.compose.foundation.layout.weight$/d' app/src/main/java/com/aimbuddy/PrivateDnsGate.kt
           sed -i 's/applicationId = "com.aimbuddy"/applicationId = "com.unknown.xiter"/' app/build.gradle
       - name: Install Android build tools
         shell: bash
