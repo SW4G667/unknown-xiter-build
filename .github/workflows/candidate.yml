@@ -1,0 +1,77 @@
+name: Build Unknown Xiter candidate
+on:
+  push:
+    branches: [seguranca-apk-20270101]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Check out recipe
+        uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check out original source
+        uses: actions/checkout@v4
+        with:
+          repository: 1337Xcode/aimbuddy
+          ref: 14a2d8360c4e741911a0ed9b82c16d3c72ee7d82
+          path: source
+          persist-credentials: false
+      - name: Apply changes
+        working-directory: source
+        run: |
+          python3 -c "import base64,zlib; from pathlib import Path; parts=sorted(Path('../changes/candidate').glob('part*.txt')); assert len(parts)==9; Path('/tmp/ux.patch').write_bytes(zlib.decompress(base64.b64decode(''.join(p.read_text() for p in parts))))"
+          git apply --check /tmp/ux.patch
+          git apply /tmp/ux.patch
+          sed -i 's/applicationId = "com.aimbuddy"/applicationId = "com.unknown.xiter"/' app/build.gradle
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -n "$sdkmanager_path"
+          set +o pipefail
+          yes | "$sdkmanager_path" --licenses
+          set -o pipefail
+          "$sdkmanager_path" --install 'platforms;android-35' 'build-tools;36.0.0' 'ndk;29.0.13113456' 'cmake;3.22.1'
+      - name: Build test variant
+        working-directory: source
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+      - name: Inspect APK
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          unzip -t "$apk" | tail -n 2
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > apk-badging.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml > apk-manifest.txt
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > apk-signature.txt
+          sha256sum "$apk" > apk-sha256.txt
+          zip -qr unknown-xiter-source.zip . -x './.git/*' './**/build/*' './**/.gradle/*'
+      - name: Keep candidate and checks
+        uses: actions/upload-artifact@v4
+        with:
+          name: unknown-xiter-candidate-${{ github.run_number }}
+          path: |
+            source/app/build/outputs/apk/debug/app-debug.apk
+            source/unknown-xiter-source.zip
+            source/apk-badging.txt
+            source/apk-manifest.txt
+            source/apk-signature.txt
+            source/apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 7
