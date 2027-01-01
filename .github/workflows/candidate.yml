@@ -3,6 +3,8 @@ on:
   push:
     branches: [seguranca-apk-20270101]
   workflow_dispatch:
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
 jobs:
