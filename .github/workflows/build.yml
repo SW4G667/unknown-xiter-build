@@ -12,6 +12,9 @@ jobs:
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout build recipe
         uses: actions/checkout@v4
@@ -26,16 +29,27 @@ jobs:
           repository: 1337Xcode/aimbuddy
           ref: 14a2d8360c4e741911a0ed9b82c16d3c72ee7d82
           path: source
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Prepare hosted Android SDK
+        run: |
+          set -eu
+          test -d "$ANDROID_HOME"
+          sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -n "$sdkmanager_path"
+          echo "$(dirname "$sdkmanager_path")" >> "$GITHUB_PATH"
+          echo "Found SDK manager: $sdkmanager_path"
+          "$sdkmanager_path" --version
       - name: Install pinned Android build tools
-        run: sdkmanager --install "platforms;android-35" "build-tools;36.0.0" "ndk;29.0.13113456 rc1" "cmake;3.31.6"
+        run: |
+          set -eu
+          sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdkmanager_path" --licenses
+          "$sdkmanager_path" --install "platforms;android-35" "build-tools;36.0.0" "ndk;29.0.13113456 rc1" "cmake;3.22.1"
       - name: Customize app identity and attribution
         working-directory: source
         run: |
           set -euo pipefail
-          sed -i "s/applicationId = \"com.aimbuddy\"/applicationId = \"com.unknown.xiter\"/" app/build.gradle
-          sed -i "s/<string name=\"app_name\">AimBuddy/<string name=\"app_name\">Unknown xiter/" app/src/main/res/values*/strings.xml
+          sed -i "s#applicationId = \"com.aimbuddy\"#applicationId = \"com.unknown.xiter\"#" app/build.gradle
+          sed -i "s#<string name=\"app_name\">AimBuddy#<string name=\"app_name\">Unknown xiter#" app/src/main/res/values*/strings.xml
           printf "%s\n" "# Unknown xiter build notes" "" "Based on AimBuddy: https://github.com/1337Xcode/aimbuddy" "" "Changes: package ID and launcher label renamed; original native implementation and resources kept. No native functionality was simulated; no anti-ban claim is made." "" "Original LICENSE retained; free distribution, attribution, and share-alike terms apply. About > Source and License still point upstream." "" "Debug-signed test APK; ephemeral signing key cannot support stable in-place updates." > DERIVATIVE_NOTES.md
       - name: Build debug APK
         working-directory: source
