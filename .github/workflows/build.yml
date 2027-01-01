@@ -36,7 +36,7 @@ jobs:
           set -euo pipefail
           sed -i "s/applicationId = \"com.aimbuddy\"/applicationId = \"com.unknown.xiter\"/" app/build.gradle
           sed -i "s/<string name=\"app_name\">AimBuddy/<string name=\"app_name\">Unknown xiter/" app/src/main/res/values*/strings.xml
-          printf "%s\\n" "# Unknown xiter build notes" "" "Based on AimBuddy: https://github.com/1337Xcode/aimbuddy" "" "Changes: package ID and launcher label renamed; original native implementation and resources kept. No native functionality was simulated; no anti-ban claim is made." "" "Original LICENSE retained; free distribution, attribution, and share-alike terms apply. About > Source and License still point upstream." "" "Debug-signed test APK; ephemeral signing key cannot support stable in-place updates." > DERIVATIVE_NOTES.md
+          printf "%s\n" "# Unknown xiter build notes" "" "Based on AimBuddy: https://github.com/1337Xcode/aimbuddy" "" "Changes: package ID and launcher label renamed; original native implementation and resources kept. No native functionality was simulated; no anti-ban claim is made." "" "Original LICENSE retained; free distribution, attribution, and share-alike terms apply. About > Source and License still point upstream." "" "Debug-signed test APK; ephemeral signing key cannot support stable in-place updates." > DERIVATIVE_NOTES.md
       - name: Build debug APK
         working-directory: source
         run: ./gradlew --no-daemon --stacktrace assembleDebug
