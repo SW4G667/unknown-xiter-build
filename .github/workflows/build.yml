@@ -51,7 +51,8 @@ jobs:
         run: |
           set -euo pipefail
           sed -i "s#applicationId = \"com.aimbuddy\"#applicationId = \"com.unknown.xiter\"#" app/build.gradle
-          sed -i "s#<string name=\"app_name\">AimBuddy</string>#<string name=\"app_name\">Unknown xiter</string>#" app/src/main/res/values/strings.xml
+          sed -i "0,/AimBuddy/s//Unknown xiter/" app/src/main/res/values/strings.xml
+          grep -q "Unknown xiter" app/src/main/res/values/strings.xml
           printf "%s\n" "# Unknown xiter build notes" "" "Based on AimBuddy: https://github.com/1337Xcode/aimbuddy" "" "Changes: package ID and launcher label renamed; original native implementation and resources kept. No native functionality was simulated; no anti-ban claim is made." "" "Original LICENSE retained; free distribution, attribution, and share-alike terms apply." "" "Debug-signed test APK; ephemeral signing key cannot support stable in-place updates." > DERIVATIVE_NOTES.md
       - name: Build debug APK
         id: build
@@ -68,7 +69,7 @@ jobs:
         if: always() && steps.build.outputs.exit_code != 0
         run: |
           set -euo pipefail
-          details="$(tail -n 15 "$RUNNER_TEMP/gradle-build.log" | cut -c 1-160 | paste -sd \" ; \")"
+          details="$(tail -n 15 "$RUNNER_TEMP/gradle-build.log" | cut -c 1-160 | paste -sd,)"
           echo "::error title=Gradle failure::$details"
           echo "## Gradle failure diagnostics" >> "$GITHUB_STEP_SUMMARY"
           tail -n 80 "$RUNNER_TEMP/gradle-build.log" >> "$GITHUB_STEP_SUMMARY"
