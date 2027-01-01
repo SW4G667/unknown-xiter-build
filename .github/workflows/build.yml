@@ -29,6 +29,12 @@ jobs:
           repository: 1337Xcode/aimbuddy
           ref: 14a2d8360c4e741911a0ed9b82c16d3c72ee7d82
           path: source
+      - name: Apply custom interface and Shizuku onboarding
+        working-directory: source
+        run: |
+          python3 -c "import base64,zlib; from pathlib import Path; Path('/tmp/ux.patch').write_bytes(zlib.decompress(base64.b64decode(Path('../changes/unknown-xiter-update.patch.z64').read_text())))"
+          git apply --check /tmp/ux.patch
+          git apply /tmp/ux.patch
       - name: Prepare hosted Android SDK
         run: |
           set -eu
@@ -53,7 +59,7 @@ jobs:
           sed -i "s#applicationId = \"com.aimbuddy\"#applicationId = \"com.unknown.xiter\"#" app/build.gradle
           sed -i "0,/AimBuddy/s//Unknown xiter/" app/src/main/res/values/strings.xml
           grep -q "Unknown xiter" app/src/main/res/values/strings.xml
-          printf "%s\n" "# Unknown xiter build notes" "" "Based on AimBuddy: https://github.com/1337Xcode/aimbuddy" "" "Changes: package ID and launcher label renamed; original native implementation and resources kept. No native functionality was simulated; no anti-ban claim is made." "" "Original LICENSE retained; free distribution, attribution, and share-alike terms apply." "" "Debug-signed test APK; ephemeral signing key cannot support stable in-place updates." > DERIVATIVE_NOTES.md
+          printf "%s\n" "# Unknown xiter build notes" "" "Based on AimBuddy: https://github.com/1337Xcode/aimbuddy" "" "Changes: package ID and launcher label renamed; red and black theme and first-run Shizuku prompt added; based on original implementation. No anti-ban claim is made." "" "Original LICENSE retained; free distribution, attribution, and share-alike terms apply." "" "Debug-signed test APK; ephemeral signing key cannot support stable in-place updates." > DERIVATIVE_NOTES.md
       - name: Build debug APK
         id: build
         shell: bash
@@ -106,5 +112,5 @@ jobs:
             source/unknown-xiter-source.zip \
             --repo "$GITHUB_REPOSITORY" \
             --title "Unknown Xiter debug build ${GITHUB_RUN_NUMBER}" \
-            --notes "Debug-signed test APK and source archive. Based on AimBuddy (https://github.com/1337Xcode/aimbuddy); original LICENSE retained. Free distribution only." \
+            --notes "Debug-signed test APK and source archive. Based on AimBuddy (https://github.com/1337Xcode/aimbuddy); original LICENSE retained. Red/black theme and first-run Shizuku prompt; not tested on device." \
             --target "$GITHUB_SHA"
