@@ -42,8 +42,10 @@ jobs:
         run: |
           set -eu
           sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          set +o pipefail
           yes | "$sdkmanager_path" --licenses
-          "$sdkmanager_path" --install "platforms;android-35" "build-tools;36.0.0" "ndk;29.0.13113456 rc1" "cmake;3.22.1"
+          set -o pipefail
+          "$sdkmanager_path" --install "platforms;android-35" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.22.1"
       - name: Customize app identity and attribution
         working-directory: source
         run: |
