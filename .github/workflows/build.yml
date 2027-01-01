@@ -1,1 +1,75 @@
-name: Build Unknown Xiter\n\non:\n  push:\n    branches: [main]\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  android:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60\n    steps:\n      - name: Checkout build recipe\n        uses: actions/checkout@v4\n\n      - name: Set up JDK 17\n        uses: actions/setup-java@v4\n        with:\n          distribution: temurin\n          java-version: '17'\n\n      - name: Checkout pinned upstream source\n        uses: actions/checkout@v4\n        with:\n          repository: 1337Xcode/aimbuddy\n          ref: 14a2d8360c4e741911a0ed9b82c16d3c72ee7d82\n          path: source\n\n      - name: Set up Android SDK\n        uses: android-actions/setup-android@v3\n\n      - name: Install pinned Android build tools\n        run: sdkmanager --install 'platforms;android-35' 'build-tools;36.0.0' 'ndk;29.0.13113456 rc1' 'cmake;3.31.6'\n\n      - name: Customize app identity and preserve attribution\n        working-directory: source\n        run: |\n          python3 - <<'PY'\n          from pathlib import Path\n          gradle = Path('app/build.gradle')\n          text = gradle.read_text()\n          old = 'applicationId = "com.aimbuddy"'\n          if text.count(old) != 1:\n              raise SystemExit(f'Expected exactly one {old!r}; found {text.count(old)}')\n          gradle.write_text(text.replace(old, 'applicationId = "com.unknown.xiter"'))\n          for p in [Path('app/src/main/res/values/strings.xml'),\n                    Path('app/src/main/res/values-ru/strings.xml'),\n                    Path('app/src/main/res/values-zh/strings.xml')]:\n              text = p.read_text()\n              old = '<string name="app_name">AimBuddy</string>'\n              if text.count(old) != 1:\n                  raise SystemExit(f'Expected one app_name in {p}; found {text.count(old)}')\n              p.write_text(text.replace(old, '<string name="app_name">Unknown xiter</string>'))\n          Path('DERIVATIVE_NOTES.md').write_text('# Unknown xiter build notes\n\nThis free derivative is based on AimBuddy: https://github.com/1337Xcode/aimbuddy\n\nChanges: Android application ID changed to `com.unknown.xiter`; launcher label changed to `Unknown xiter` in the existing English, Russian, and Chinese resource sets. No native detection, tracking, overlay, or touch-control implementation was replaced or simulated. No anti-ban behavior is claimed.\n\nThe original `LICENSE` is retained. Distribution is subject to its free-use, attribution, share-alike, and change-marking terms. The app\'s About > Source and License entries still link to the upstream project.\n\nThis is a debug-signed test build; its ephemeral signing key cannot support stable in-place upgrades.\n')\n          PY\n\n      - name: Build debug APK\n        working-directory: source\n        run: ./gradlew --no-daemon --stacktrace assembleDebug\n\n      - name: Verify APK and source archive\n        working-directory: source\n        run: |\n          set -euo pipefail\n          apk=app/build/outputs/apk/debug/app-debug.apk\n          test -s "$apk"\n          unzip -t "$apk" | tail -n 2\n          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -E "^(package:|application-label:)"\n          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"\n          zip -qr unknown-xiter-source.zip . -x './.git/*' './**/build/*' './**/.gradle/*'\n          sha256sum "$apk" unknown-xiter-source.zip | tee build-sha256.txt\n\n      - name: Keep run artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: unknown-xiter-${{ github.run_number }}\n          path: |\n            source/app/build/outputs/apk/debug/app-debug.apk\n            source/unknown-xiter-source.zip\n            source/build-sha256.txt\n            source/DERIVATIVE_NOTES.md\n          if-no-files-found: error\n          retention-days: 30\n\n      - name: Publish free, attributed build assets\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          gh release create "build-${GITHUB_RUN_NUMBER}" \\n            "source/app/build/outputs/apk/debug/app-debug.apk#Unknown-Xiter-debug.apk" \\n            source/unknown-xiter-source.zip \\n            --repo "$GITHUB_REPOSITORY" \\n            --title "Unknown Xiter debug build ${GITHUB_RUN_NUMBER}" \\n            --notes "Debug-signed test APK and corresponding source archive. Based on AimBuddy (https://github.com/1337Xcode/aimbuddy), with original LICENSE preserved. Changes and signing limits are documented in DERIVATIVE_NOTES.md. Free distribution only." \\n            --target "$GITHUB_SHA"
+name: Build Unknown Xiter
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout build recipe
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Checkout pinned upstream source
+        uses: actions/checkout@v4
+        with:
+          repository: 1337Xcode/aimbuddy
+          ref: 14a2d8360c4e741911a0ed9b82c16d3c72ee7d82
+          path: source
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install pinned Android build tools
+        run: sdkmanager --install "platforms;android-35" "build-tools;36.0.0" "ndk;29.0.13113456 rc1" "cmake;3.31.6"
+      - name: Customize app identity and attribution
+        working-directory: source
+        run: |
+          set -euo pipefail
+          sed -i "s/applicationId = \"com.aimbuddy\"/applicationId = \"com.unknown.xiter\"/" app/build.gradle
+          sed -i "s/<string name=\"app_name\">AimBuddy/<string name=\"app_name\">Unknown xiter/" app/src/main/res/values*/strings.xml
+          printf "%s\\n" "# Unknown xiter build notes" "" "Based on AimBuddy: https://github.com/1337Xcode/aimbuddy" "" "Changes: package ID and launcher label renamed; original native implementation and resources kept. No native functionality was simulated; no anti-ban claim is made." "" "Original LICENSE retained; free distribution, attribution, and share-alike terms apply. About > Source and License still point upstream." "" "Debug-signed test APK; ephemeral signing key cannot support stable in-place updates." > DERIVATIVE_NOTES.md
+      - name: Build debug APK
+        working-directory: source
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+      - name: Verify APK and source archive
+        working-directory: source
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          unzip -t "$apk" | tail -n 2
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -E "^(package:|application-label:)"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
+          zip -qr unknown-xiter-source.zip . -x "./.git/*" "./**/build/*" "./**/.gradle/*"
+          sha256sum "$apk" unknown-xiter-source.zip | tee build-sha256.txt
+      - name: Keep run artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: unknown-xiter-${{ github.run_number }}
+          path: |
+            source/app/build/outputs/apk/debug/app-debug.apk
+            source/unknown-xiter-source.zip
+            source/build-sha256.txt
+            source/DERIVATIVE_NOTES.md
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish free, attributed build assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${GITHUB_RUN_NUMBER}" \
+            "source/app/build/outputs/apk/debug/app-debug.apk#Unknown-Xiter-debug.apk" \
+            source/unknown-xiter-source.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Unknown Xiter debug build ${GITHUB_RUN_NUMBER}" \
+            --notes "Debug-signed test APK and source archive. Based on AimBuddy (https://github.com/1337Xcode/aimbuddy); original LICENSE retained. Free distribution only." \
+            --target "$GITHUB_SHA"
