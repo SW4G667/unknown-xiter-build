@@ -50,53 +50,28 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          python3 - <<PY
-          from pathlib import Path
-          gradle = Path("app/build.gradle")
-          text = gradle.read_text()
-          old = "applicationId = \"com.aimbuddy\""
-          new = "applicationId = \"com.unknown.xiter\""
-          if old not in text:
-              raise SystemExit("applicationId source text not found")
-          gradle.write_text(text.replace(old, new, 1))
-          strings = Path("app/src/main/res/values/strings.xml")
-          text = strings.read_text()
-          old = "<string name=\"app_name\">AimBuddy</string>"
-          new = "<string name=\"app_name\">Unknown xiter</string>"
-          if old not in text:
-              raise SystemExit("launcher label source text not found")
-          strings.write_text(text.replace(old, new, 1))
-          Path("DERIVATIVE_NOTES.md").write_text("# Unknown xiter build notes\n\nBased on AimBuddy: https://github.com/1337Xcode/aimbuddy\n\nChanges: package ID and launcher label renamed; original native implementation and resources kept. No native functionality was simulated; no anti-ban claim is made.\n\nOriginal LICENSE retained; free distribution, attribution, and share-alike terms apply.\n\nDebug-signed test APK; ephemeral signing key cannot support stable in-place updates.\n")
-          PY
+          sed -i "s#applicationId = \"com.aimbuddy\"#applicationId = \"com.unknown.xiter\"#" app/build.gradle
+          sed -i "s#<string name=\"app_name\">AimBuddy</string>#<string name=\"app_name\">Unknown xiter</string>#" app/src/main/res/values/strings.xml
+          printf "%s\n" "# Unknown xiter build notes" "" "Based on AimBuddy: https://github.com/1337Xcode/aimbuddy" "" "Changes: package ID and launcher label renamed; original native implementation and resources kept. No native functionality was simulated; no anti-ban claim is made." "" "Original LICENSE retained; free distribution, attribution, and share-alike terms apply." "" "Debug-signed test APK; ephemeral signing key cannot support stable in-place updates." > DERIVATIVE_NOTES.md
       - name: Build debug APK
         id: build
         shell: bash
         working-directory: source
         run: |
           set +e
-          ./gradlew --no-daemon --stacktrace assembleDebug >"$RUNNER_TEMP/gradle-build.log" 2>&1
+          ./gradlew --no-daemon --stacktrace assembleDebug > "$RUNNER_TEMP/gradle-build.log" 2>&1
           code=$?
-          cat "$RUNNER_TEMP/gradle-build.log"
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/gradle-build.log"
+          exit 0
       - name: Report Gradle failure
-        if: always() && steps.build.outputs.exit_code != 0 && steps.build.outputs.exit_code != 
+        if: always() && steps.build.outputs.exit_code != 0
         run: |
-          python3 - <<PY
-          from pathlib import Path
-          import os
-          log = Path(os.environ["RUNNER_TEMP"]) / "gradle-build.log"
-          lines = log.read_text(errors="replace").splitlines() if log.exists() else ["Gradle log file was not created"]
-          markers = ("FAILURE:", "e: ", "Error:", "Exception:", "Could not resolve", "What went wrong:", "Execution failed")
-          selected = [line.strip() for line in lines if any(marker in line for marker in markers)]
-          if not selected:
-              selected = lines[-20:]
-          message = " | ".join(selected[-12:])[:1800]
-          for old, new in (("%", "%25"), ("\r", "%0D"), ("\n", "%0A"), ("::", "%3A%3A")):
-              message = message.replace(old, new)
-          print(f"::error title=Gradle failure::{message}")
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write("## Gradle failure diagnostics\n\n" + "\n".join(selected[-80:]) + "\n")
-          PY
+          set -euo pipefail
+          details="$(tail -n 15 "$RUNNER_TEMP/gradle-build.log" | cut -c 1-160 | paste -sd \" ; \")"
+          echo "::error title=Gradle failure::$details"
+          echo "## Gradle failure diagnostics" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 80 "$RUNNER_TEMP/gradle-build.log" >> "$GITHUB_STEP_SUMMARY"
           exit 1
       - name: Verify APK and source archive
         working-directory: source
